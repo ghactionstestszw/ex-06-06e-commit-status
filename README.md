@@ -1,1 +1,1 @@
-# ex-06-06e-commit-status
+# ex-06-06e-commit-statustest

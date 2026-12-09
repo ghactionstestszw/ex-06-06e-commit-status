@@ -29,7 +29,7 @@ jobs:
           if [ "$COUNT" -eq 0 ]; then state=success; else state=failure; fi
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" \
-            -f context=quality/no-todo \
+            -f context=quality/no-todos \
             -f description="$COUNT TODO(s) found" \
             -f target_url="$RUN_URL"
 

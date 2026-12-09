@@ -1,0 +1,33 @@
+name: TODO gate
+
+on: pull_request
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  todo-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Count TODOs
+        id: todo
+        run: |
+          count=$(grep -rI --exclude-dir=.git --exclude-dir=.github -c 'TODO' . | awk -F: '{s+=$2} END {print s+0}')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Report commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          COUNT: ${{ steps.todo.outputs.count }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$COUNT" -eq 0 ]; then state=success; else state=failure; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state="$state" \
+            -f context=quality/no-todo \
+            -f description="$COUNT TODO(s) found" \
+            -f target_url="$RUN_URL"

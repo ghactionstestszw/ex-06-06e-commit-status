@@ -5,6 +5,7 @@ on: pull_request
 permissions:
   contents: read
   statuses: write
+  checks: write
 
 jobs:
   todo-gate:
@@ -31,3 +32,18 @@ jobs:
             -f context=quality/no-todo \
             -f description="$COUNT TODO(s) found" \
             -f target_url="$RUN_URL"
+
+      - name: Check run with annotations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          grep -rIn --exclude-dir=.git --exclude-dir=.github 'TODO' . | head -50 \
+            | jq -R -s --arg sha "$SHA" '
+                [split("\n")[] | select(length > 0) | capture("^[.]/(?<path>[^:]+):(?<line>[0-9]+):")
+                 | {path, start_line: (.line | tonumber), end_line: (.line | tonumber),
+                    annotation_level: "warning", message: "TODO left in code"}] as $a
+                | {name: "quality/todo-annotations", head_sha: $sha, status: "completed",
+                   conclusion: (if ($a | length) == 0 then "success" else "neutral" end),
+                   output: {title: "\($a | length) TODO(s)", summary: "TODO markers found in the repository", annotations: $a}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input -
